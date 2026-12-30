@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Skiing Log" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>Skiing Log & Global Map</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --bg-glow: radial-gradient(circle at 8% 0%, rgba(14, 165, 233, 0.09), transparent 42%), radial-gradient(circle at 92% 10%, rgba(37, 99, 235, 0.07), transparent 40%);
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --accent: #0284c7;
+      --accent-strong: #0369a1;
+      --accent-soft: rgba(2, 132, 199, 0.10);
+      --card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -12px rgba(15, 23, 42, 0.08);
+      --tile-bg: #ffffff;
+      --tile-hover: #f0f9ff;
+    }
+
+    html.dark {
+      --bg: #0b1120;
+      --bg-glow: radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.11), transparent 45%), radial-gradient(circle at 88% 10%, rgba(59, 130, 246, 0.08), transparent 42%);
+      --surface: #111827;
+      --surface-subtle: #162033;
+      --border: #1e293b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-strong: #0ea5e9;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 32px -12px rgba(0, 0, 0, 0.5);
+      --tile-bg: #151f32;
+      --tile-hover: #1b2942;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image: var(--bg-glow);
+      background-attachment: fixed;
+      color: var(--text);
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .surface {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--card-shadow);
+    }
+
+    .surface-flat {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    .surface-subtle {
+      background-color: var(--surface-subtle);
+    }
+
+    .border-theme {
+      border-color: var(--border);
+    }
+
+    .text-muted {
+      color: var(--text-muted);
+    }
+
+    .field-input {
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      font-size: 12px;
+      padding: 6px 9px;
+      width: 100%;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .field-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .field-readonly {
+      background-color: var(--surface-subtle);
+      border: 1px dashed var(--border);
+      color: var(--accent-strong);
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 9px;
+      width: 100%;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      cursor: not-allowed;
+      user-select: none;
+    }
+
+    html.dark .field-readonly {
+      color: #7dd3fc;
+    }
+
+    html.dark .field-input[type="date"] {
+      color-scheme: dark;
+    }
+
+    .num-input {
+      font-variant-numeric: tabular-nums;
+      -moz-appearance: textfield;
+    }
+
+    .num-input::-webkit-outer-spin-button,
+    .num-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .step-btn {
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text);
+      transition: all 120ms ease;
+    }
+
+    .step-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .seg-btn {
+      transition: all 140ms ease;
+    }
+
+    .seg-btn.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    /* Square Resort Card in Timeline Box */
+    .resort-square {
+      aspect-ratio: 1 / 1;
+      background-color: var(--tile-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .resort-square:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background-color: var(--tile-hover);
+      box-shadow: 0 8px 20px -10px rgba(2, 132, 199, 0.28);
+    }
+
+    .resort-square.selected {
+      border-color: var(--accent);
+      background-color: var(--tile-hover);
+      box-shadow: 0 0 0 2px var(--accent-soft), 0 8px 20px -10px rgba(2, 132, 199, 0.35);
+    }
+
+    .session-count-dot {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 9999px;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      font-variant-numeric: tabular-nums;
+    }
+
+    html.dark .session-count-dot {
+      color: #7dd3fc;
+    }
+
+    .ski-badge-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 160ms ease;
+    }
+
+    .resort-square:hover .ski-badge-icon {
+      transform: scale(1.06);
+    }
+
+    .badge-canada { background: rgba(239, 68, 68, 0.11); color: #dc2626; }
+    .badge-japan  { background: rgba(14, 165, 233, 0.12); color: #0284c7; }
+    .badge-china  { background: rgba(245, 158, 11, 0.13); color: #d97706; }
+    .badge-other  { background: rgba(99, 102, 241, 0.12); color: #4f46e5; }
+
+    html.dark .badge-canada { background: rgba(248, 113, 113, 0.15); color: #f87171; }
+    html.dark .badge-japan  { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+    html.dark .badge-china  { background: rgba(251, 191, 36, 0.15); color: #fbbf24; }
+    html.dark .badge-other  { background: rgba(129, 140, 248, 0.16); color: #a5b4fc; }
+
+    .pin-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.28);
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease, box-shadow 180ms ease;
+    }
+
+    .pin-marker:hover {
+      transform: scale(1.12);
+    }
+
+    .pin-marker.zero {
+      background: #64748b;
+    }
+
+    .pin-marker.selected {
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      transform: scale(1.2);
+      box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.34), 0 4px 12px rgba(15, 23, 42, 0.35);
+    }
+
+    .pin-marker.cluster {
+      width: 36px;
+      height: 36px;
+      font-size: 13px;
+      background: linear-gradient(135deg, #0369a1, #1d4ed8);
+      box-shadow: 0 0 0 5px rgba(2, 132, 199, 0.22), 0 4px 12px rgba(15, 23, 42, 0.3);
+    }
+
+    .leaflet-container {
+      font-family: inherit;
+      background: #dbeafe;
+    }
+
+    .leaflet-zoom-anim .leaflet-zoom-animated {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .map-picking {
+      cursor: crosshair !important;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="max-w-[1460px] mx-auto px-4 sm:px-6 py-4 sm:py-6">
+    <!-- Minimal Alpine Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-theme">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center shadow-sm flex-shrink-0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 19L9.5 7l4 6.5L16.5 9 21 19H3z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-semibold tracking-tight leading-tight">Skiing Log</h1>
+          <p class="text-xs text-muted">Log dates, browse your timeline, and inspect details alongside the map</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="saveIndicator" class="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 px-2.5 py-1 rounded-lg surface-flat">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          <span id="saveIndicatorText">Auto-saved</span>
+        </span>
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg surface-flat text-xs">
+          <span class="text-muted">Total</span>
+          <span id="headerTotalDays" class="font-semibold tabular-nums">0 days</span>
+          <span class="text-muted">·</span>
+          <span id="headerLocationCount" class="font-medium text-muted tabular-nums">9 places</span>
+        </div>
+        <button id="exportBtn" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg surface-flat text-muted hover:text-sky-600 dark:hover:text-sky-400 transition" title="Export your skiing log as JSON">
+          Export
+        </button>
+        <button id="importBtn" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg surface-flat text-muted hover:text-sky-600 dark:hover:text-sky-400 transition" title="Import a saved skiing log JSON">
+          Import
+        </button>
+        <input id="importFileInput" type="file" accept="application/json,.json" class="hidden" />
+        <button id="themeToggleBtn" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg surface-flat hover:border-sky-500 transition">
+          Dark mode
+        </button>
+        <button id="resetBtn" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg surface-flat text-muted hover:text-red-500 transition">
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Single-Page Balanced Layout:
+         Left Stack: Part 1 (Input) + Part 2 (Timeline Squares) + Part 3 (Details Panel)
+         Right Stack: Global Map -->
+    <main class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+      <!-- Left Side: Part 1 & Part 2 -->
+      <div class="xl:col-span-6 flex flex-col gap-5">
+        <!-- PART 1: Add Skiing Entry (From / To only, computed Days) -->
+        <section class="surface rounded-2xl overflow-hidden">
+          <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-theme surface-subtle">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-sky-600 text-white text-[11px] font-bold flex items-center justify-center">1</span>
+              <h2 class="text-sm font-semibold">Add Skiing Entry</h2>
+            </div>
+            <span class="text-[11px] text-muted">Same From &amp; To = 1 day</span>
+          </div>
+
+          <form id="addLocationForm" class="p-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <!-- Place -->
+              <div class="sm:col-span-4 min-w-0">
+                <label for="newName" class="block text-[11px] font-medium text-muted mb-1">Skiing Place</label>
+                <input id="newName" type="text" placeholder="e.g. Niseko, Val Thorens" required class="field-input" />
+              </div>
+
+              <!-- From / To -->
+              <div class="sm:col-span-6 min-w-0">
+                <label class="block text-[11px] font-medium text-muted mb-1">From – To</label>
+                <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
+                  <input id="newStartDate" type="date" required aria-label="From date" class="field-input min-w-0 !px-2" />
+                  <span class="text-muted text-xs">–</span>
+                  <input id="newEndDate" type="date" required aria-label="To date" class="field-input min-w-0 !px-2" />
+                </div>
+              </div>
+
+              <!-- Read-only Computed Days -->
+              <div class="sm:col-span-2 min-w-0">
+                <label for="newDaysDisplay" class="block text-[11px] font-medium text-muted mb-1">Days</label>
+                <div id="newDaysDisplay" class="field-readonly" title="Automatically computed from From and To dates">—</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div class="flex items-center gap-2">
+                <button id="pickOnMapBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg surface-flat hover:border-sky-500 transition">
+                  Pick pin on map
+                </button>
+                <span id="pickedCoordsHint" class="text-[11px] text-muted">Auto-locates place; merges if same name</span>
+              </div>
+              <button id="submitAddBtn" type="submit" class="text-xs px-4 py-1.5 rounded-lg bg-sky-600 text-white font-semibold hover:bg-sky-700 transition shadow-sm">
+                Add to Timeline
+              </button>
+            </div>
+            <p id="addFormError" class="hidden text-xs text-red-500"></p>
+          </form>
+        </section>
+
+        <!-- PART 2: Visual Timeline Rectangle Box with Square Resort Cards -->
+        <section class="surface rounded-2xl overflow-hidden flex-1 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-theme surface-subtle">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-sky-600 text-white text-[11px] font-bold flex items-center justify-center">2</span>
+              <h2 class="text-sm font-semibold">Skiing Timeline</h2>
+            </div>
+
+            <!-- Always-visible Effective Learning Control -->
+            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-flat">
+              <span class="text-[11px] font-medium text-muted">Effective learning</span>
+              <button id="effectiveDecBtn" type="button" class="step-btn w-5 h-5 rounded text-xs flex items-center justify-center" aria-label="Decrease effective learning days">-</button>
+              <input id="effectiveInput" type="number" min="0" step="1" class="field-input num-input !w-10 !py-0.5 !px-1 text-center font-semibold text-sky-600 dark:text-sky-400" aria-label="Effective learning days" />
+              <button id="effectiveIncBtn" type="button" class="step-btn w-5 h-5 rounded text-xs flex items-center justify-center" aria-label="Increase effective learning days">+</button>
+              <span class="text-[11px] font-medium text-muted">days</span>
+            </div>
+          </div>
+
+          <div class="p-4 flex-1 flex flex-col">
+            <div id="timelineRectangleBox" class="rounded-xl border border-dashed border-theme surface-subtle p-3.5 flex-1">
+              <div id="timelineGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between px-4 py-2.5 border-t border-theme surface-subtle text-xs">
+            <span class="text-muted">Sorted chronologically by earliest skiing date</span>
+            <span class="font-semibold tabular-nums">Total: <span id="totalDaysDisplay">0 days</span></span>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Side: Global Map + PART 3 (Inline Details Tab) -->
+      <div class="xl:col-span-6 flex flex-col gap-5">
+        <!-- Global Interactive Map -->
+        <section class="surface rounded-2xl overflow-hidden flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-theme surface-subtle">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button id="viewWorldBtn" type="button" class="seg-btn active text-xs font-medium px-2.5 py-1 rounded-lg surface-flat">World</button>
+              <button id="viewCanadaBtn" type="button" class="seg-btn text-xs font-medium px-2.5 py-1 rounded-lg surface-flat">Canada</button>
+              <button id="viewJapanBtn" type="button" class="seg-btn text-xs font-medium px-2.5 py-1 rounded-lg surface-flat">Japan</button>
+              <button id="viewChinaBtn" type="button" class="seg-btn text-xs font-medium px-2.5 py-1 rounded-lg surface-flat">China</button>
+            </div>
+            <div id="mapStatusText" class="text-xs text-muted truncate max-w-[260px]">
+              Zoom out to view summed days
+            </div>
+          </div>
+
+          <div id="map" style="height: 410px; width: 100%;"></div>
+        </section>
+
+        <!-- PART 3: Inline Details Tab (Blank when no square is selected) -->
+        <section id="detailsPanel" class="surface rounded-2xl overflow-hidden min-h-[250px] flex-1 flex flex-col">
+          <div class="flex items-center justify-between gap-2 px-4 py-3 border-b border-theme surface-subtle">
+            <div class="flex items-center gap-2">
+              <span class="w-5 h-5 rounded-md bg-sky-600 text-white text-[11px] font-bold flex items-center justify-center">3</span>
+              <h2 class="text-sm font-semibold">Location Details</h2>
+            </div>
+            <button id="clearSelectionBtn" type="button" class="hidden text-xs text-muted hover:text-sky-600 dark:hover:text-sky-400 transition">
+              Clear
+            </button>
+          </div>
+
+          <!-- Intentionally Blank State when no resort square is selected -->
+          <div id="detailsBlankState" class="flex-1 min-h-[195px]"></div>
+
+          <!-- Populated State when a resort square is selected -->
+          <div id="detailsContentState" class="hidden p-4 space-y-4 flex-1 flex flex-col"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'skiing_log_state_v5';
+    const THEME_KEY = 'skiing_log_theme_v1';
+
+    function getTodayIso() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const DEFAULT_STATE = {
+      locations: [
+        { id: 'olympic', name: 'Olympic', region: 'Calgary, Alberta, Canada', group: 'Canada', baseDays: 0, sessions: [], lat: 51.0824, lng: -114.2153, order: 1 },
+        { id: 'nakiska', name: 'Nakiska', region: 'Kananaskis, Alberta, Canada', group: 'Canada', baseDays: 0, sessions: [], lat: 50.9400, lng: -115.1900, order: 2 },
+        { id: 'sunshine', name: 'Sunshine', region: 'Banff, Alberta, Canada', group: 'Canada', baseDays: 0, sessions: [], lat: 51.0786, lng: -115.7800, order: 3 },
+        { id: 'lake-louise', name: 'Lake Louise', region: 'Lake Louise, Alberta, Canada', group: 'Canada', baseDays: 0, sessions: [], lat: 51.4419, lng: -116.1606, order: 4 },
+        { id: 'niseko', name: 'Niseko', region: 'Hokkaido, Japan', group: 'Japan', baseDays: 0, sessions: [], lat: 42.8000, lng: 140.6833, order: 5 },
+        { id: 'gala', name: 'GALA', region: 'Niigata, Japan', group: 'Japan', baseDays: 0, sessions: [], lat: 36.9506, lng: 138.7994, order: 6 },
+        { id: 'yuzawa', name: 'Yuzawa', region: 'Niigata, Japan', group: 'Japan', baseDays: 0, sessions: [], lat: 36.9340, lng: 138.8174, order: 7 },
+        { id: 'shenzhen', name: 'Shenzhen', region: 'Guangdong, China', group: 'China', baseDays: 0, sessions: [], lat: 22.5467, lng: 114.0544, order: 8 },
+        { id: 'guangzhou', name: 'Guangzhou', region: 'Guangdong, China', group: 'China', baseDays: 0, sessions: [], lat: 23.1300, lng: 113.2600, order: 9 }
+      ],
+      effectiveLearningDays: 13,
+      updatedAt: 0
+    };
+
+    function computeInclusiveDays(startStr, endStr) {
+      if (!startStr || !endStr) return null;
+      const s = new Date(startStr + 'T00:00:00');
+      const e = new Date(endStr + 'T00:00:00');
+      if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime()) || e < s) return null;
+      return Math.round((e - s) / 86400000) + 1;
+    }
+
+    function getLocationDays(loc) {
+      if (Array.isArray(loc.sessions) && loc.sessions.length > 0) {
+        return loc.sessions.reduce((sum, sess) => sum + (Number(sess.days) || 0), 0);
+      }
+      return Number(loc.baseDays) || 0;
+    }
+
+    function getEarliestDate(loc) {
+      if (!Array.isArray(loc.sessions) || loc.sessions.length === 0) return '';
+      const dates = loc.sessions.map(s => s.startDate).filter(Boolean).sort();
+      return dates.length > 0 ? dates[0] : '';
+    }
+
+    function cloneDefaultState() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    const WINDOW_NAME_PREFIX = 'SKIING_LOG_V5:';
+    const HASH_PREFIX = '#skilog5=';
+    const COOKIE_KEY = 'skilog_v5';
+    const IDB_NAME = 'skiing_log_db_v5';
+    const IDB_STORE = 'kv';
+
+    function readCookieValue(name) {
+      try {
+        const parts = document.cookie ? document.cookie.split('; ') : [];
+        for (const p of parts) {
+          const idx = p.indexOf('=');
+          if (idx > 0 && p.slice(0, idx) === name) {
+            return decodeURIComponent(p.slice(idx + 1));
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function writeCookieValue(name, val) {
+      try {
+        if (val.length < 3600) {
+          document.cookie = `${name}=${encodeURIComponent(val)}; max-age=31536000; path=/; SameSite=Lax`;
+          return readCookieValue(name) === val;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function normalizeParsedState(parsed) {
+      if (!parsed || !Array.isArray(parsed.locations)) return null;
+      parsed.locations.forEach((loc, idx) => {
+        if (!Array.isArray(loc.sessions)) loc.sessions = [];
+        if (typeof loc.baseDays !== 'number') loc.baseDays = 0;
+        if (typeof loc.order !== 'number') loc.order = idx + 1;
+      });
+      if (typeof parsed.updatedAt !== 'number') parsed.updatedAt = 0;
+      return parsed;
+    }
+
+    function tryParseCandidate(raw) {
+      if (!raw || typeof raw !== 'string') return null;
+      try {
+        return normalizeParsedState(JSON.parse(raw));
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function encodeBase64Utf8(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      bytes.forEach(b => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeBase64Utf8(b64) {
+      let padded = b64.replace(/-/g, '+').replace(/_/g, '/');
+      while (padded.length % 4) padded += '=';
+      const bin = atob(padded);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    function readBestSyncState() {
+      const candidates = [];
+
+      // 1. URL hash
+      try {
+        if (window.location.hash && window.location.hash.startsWith(HASH_PREFIX)) {
+          const decoded = decodeBase64Utf8(window.location.hash.slice(HASH_PREFIX.length));
+          const c = tryParseCandidate(decoded);
+          if (c) candidates.push(c);
+        }
+      } catch (e) {}
+
+      // 2. localStorage
+      try {
+        const c = tryParseCandidate(localStorage.getItem(STORAGE_KEY));
+        if (c) candidates.push(c);
+      } catch (e) {}
+
+      // 3. sessionStorage
+      try {
+        const c = tryParseCandidate(sessionStorage.getItem(STORAGE_KEY));
+        if (c) candidates.push(c);
+      } catch (e) {}
+
+      // 4. document.cookie (reliable in Safari on HTTP/HTTPS)
+      try {
+        const ck = readCookieValue(COOKIE_KEY);
+        if (ck) {
+          const c = tryParseCandidate(decodeBase64Utf8(ck));
+          if (c) candidates.push(c);
+        }
+      } catch (e) {}
+
+      // 5. window.name
+      try {
+        if (typeof window.name === 'string' && window.name.startsWith(WINDOW_NAME_PREFIX)) {
+          const c = tryParseCandidate(window.name.slice(WINDOW_NAME_PREFIX.length));
+          if (c) candidates.push(c);
+        }
+      } catch (e) {}
+
+      if (candidates.length === 0) return cloneDefaultState();
+      candidates.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      return candidates[0];
+    }
+
+    function openIdb() {
+      return new Promise((resolve) => {
+        try {
+          if (!window.indexedDB) { resolve(null); return; }
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function writeIdb(serialized) {
+      const db = await openIdb();
+      if (!db) return;
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(serialized, STORAGE_KEY);
+      } catch (e) {}
+    }
+
+    async function hydrateFromIdb() {
+      const db = await openIdb();
+      if (!db) return;
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(STORAGE_KEY);
+        req.onsuccess = () => {
+          const candidate = tryParseCandidate(req.result);
+          if (candidate && (candidate.updatedAt || 0) > (state.updatedAt || 0)) {
+            state = candidate;
+            selectedId = (state.selectedId && state.locations.some(l => l.id === state.selectedId)) ? state.selectedId : null;
+            renderTimelineSquares();
+            renderDetailsPanel();
+            if (selectedId) {
+              focusLocationOnMap(selectedId, 12);
+            } else {
+              fitAllMarkers(false);
+            }
+          }
+        };
+      } catch (e) {}
+    }
+
+    function updateSaveIndicator(justSaved, persisted) {
+      const txt = document.getElementById('saveIndicatorText');
+      if (!txt) return;
+      if (justSaved) {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        txt.textContent = persisted === false ? 'Use Export to save' : `Saved ${hh}:${mm}:${ss}`;
+      } else {
+        txt.textContent = 'Auto-saved';
+      }
+    }
+
+    function saveState() {
+      state.selectedId = selectedId || null;
+      state.updatedAt = Date.now();
+      const serialized = JSON.stringify(state);
+      let primaryPersisted = false;
+      let fallbackPersisted = false;
+
+      try {
+        localStorage.setItem(STORAGE_KEY, serialized);
+        if (localStorage.getItem(STORAGE_KEY) === serialized) primaryPersisted = true;
+      } catch (e) {}
+
+      try {
+        sessionStorage.setItem(STORAGE_KEY, serialized);
+      } catch (e) {}
+
+      try {
+        window.name = WINDOW_NAME_PREFIX + serialized;
+      } catch (e) {}
+
+      // Keep the hosted URL clean when localStorage works; only use cookie/hash fallback if storage is blocked
+      if (!primaryPersisted) {
+        try {
+          const encoded = encodeBase64Utf8(serialized);
+          if (writeCookieValue(COOKIE_KEY, encoded)) fallbackPersisted = true;
+          if (encoded.length < 16000) {
+            const targetHash = HASH_PREFIX + encoded;
+            let hashUpdated = false;
+            try {
+              if (window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', targetHash);
+                hashUpdated = (window.location.hash === targetHash);
+              }
+            } catch (e) {}
+            if (!hashUpdated) {
+              try {
+                window.location.hash = targetHash;
+                hashUpdated = (window.location.hash === targetHash);
+              } catch (e) {}
+            }
+            if (hashUpdated) fallbackPersisted = true;
+          }
+        } catch (e) {}
+      }
+
+      writeIdb(serialized);
+      updateSaveIndicator(true, primaryPersisted || fallbackPersisted);
+    }
+
+    let state = readBestSyncState();
+    let selectedId = (state.selectedId && state.locations.some(l => l.id === state.selectedId)) ? state.selectedId : null;
+    let pickedCoords = null;
+    let isPickingCoords = false;
+    let resetArmed = false;
+    let resetTimer = null;
+    let statusTimer = null;
+
+    // Smooth-zoom Leaflet Map with keyless ArcGIS World Street MapServer tiles
+    const map = L.map('map', {
+      center: [36, 15],
+      zoom: 1.5,
+      minZoom: 1,
+      maxZoom: 18,
+      zoomSnap: 0.1,
+      zoomDelta: 0.5,
+      wheelPxPerZoomLevel: 120,
+      wheelDebounceTime: 25,
+      zoomAnimation: true,
+      fadeAnimation: true,
+      markerZoomAnimation: true,
+      worldCopyJump: true
+    });
+
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Tiles &copy; Esri',
+      maxZoom: 18
+    }).addTo(map);
+
+    const markerLayer = L.layerGroup().addTo(map);
+    const markersById = new Map();
+    let pendingPopupId = null;
+    const CLUSTER_PIXEL_RADIUS = 38;
+
+    function setMapStatus(text, isHighlight, autoClearMs) {
+      const el = document.getElementById('mapStatusText');
+      if (!el) return;
+      clearTimeout(statusTimer);
+      el.textContent = text;
+      el.classList.toggle('text-sky-600', Boolean(isHighlight));
+      el.classList.toggle('dark:text-sky-400', Boolean(isHighlight));
+      el.classList.toggle('font-medium', Boolean(isHighlight));
+      el.classList.toggle('text-muted', !isHighlight);
+      if (autoClearMs) {
+        statusTimer = setTimeout(() => {
+          setMapStatus('Zoom out to view summed days', false, 0);
+        }, autoClearMs);
+      }
+    }
+
+    function setActiveRegionBtn(btnId) {
+      ['viewWorldBtn', 'viewCanadaBtn', 'viewJapanBtn', 'viewChinaBtn'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.classList.toggle('active', id === btnId);
+      });
+    }
+
+    function fitAllMarkers(animate) {
+      if (!state.locations.length) {
+        map.setView([36, 15], 1.5);
+        return;
+      }
+      const bounds = L.latLngBounds(state.locations.map(l => [l.lat, l.lng]));
+      if (animate) {
+        map.flyToBounds(bounds, { padding: [36, 36], maxZoom: 4, duration: 0.75, easeLinearity: 0.25 });
+      } else {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 4 });
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatShortDate(d) {
+      if (!d) return '';
+      const parts = d.split('-');
+      if (parts.length !== 3) return d;
+      const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (Number.isNaN(dt.getTime())) return d;
+      return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    function formatCompactDate(d) {
+      if (!d) return '';
+      const parts = d.split('-');
+      if (parts.length !== 3) return d;
+      const dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (Number.isNaN(dt.getTime())) return d;
+      return dt.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+    }
+
+    function formatSessionRange(sess) {
+      if (!sess.startDate && !sess.endDate) return 'Undated';
+      if (sess.startDate === sess.endDate) return formatShortDate(sess.startDate);
+      return `${formatShortDate(sess.startDate)} – ${formatShortDate(sess.endDate)}`;
+    }
+
+    function getRegionBadgeClass(loc) {
+      const text = `${loc.group || ''} ${loc.region || ''}`.toLowerCase();
+      if (text.includes('canada') || loc.lng < -50) return 'badge-canada';
+      if (text.includes('japan') || (loc.lng > 128 && loc.lat > 30)) return 'badge-japan';
+      if (text.includes('china') || (loc.lng >= 100 && loc.lng <= 125 && loc.lat < 35)) return 'badge-china';
+      return 'badge-other';
+    }
+
+    function renderSkierSvg(size) {
+      const s = size || 20;
+      return `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="14.5" cy="4.5" r="1.8"/>
+        <path d="M9.5 11.5l3.2-2.4 2.8 1.6 2.5-.8"/>
+        <path d="M12.7 9.1L10.5 14l3.5 1.8-.8 3.2"/>
+        <path d="M3 16.5l16 4.5"/>
+        <path d="M18.5 20.8l2-.3"/>
+      </svg>`;
+    }
+
+    function createPinIcon(days, isSelected, isCluster) {
+      const zeroClass = days === 0 ? ' zero' : '';
+      const selClass = isSelected ? ' selected' : '';
+      const clusterClass = isCluster ? ' cluster' : '';
+      const size = isCluster ? 36 : 30;
+      const half = size / 2;
+      return L.divIcon({
+        className: 'custom-ski-pin',
+        html: `<div class="pin-marker${clusterClass}${zeroClass}${selClass}">${days}</div>`,
+        iconSize: [size, size],
+        iconAnchor: [half, half],
+        popupAnchor: [0, -half]
+      });
+    }
+
+    function buildPopupHtml(loc) {
+      const days = getLocationDays(loc);
+      const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.lat + ',' + loc.lng)}`;
+      const subtitle = loc.region ? `<div style="font-size:12px;color:#64748b;margin-top:2px;">${escapeHtml(loc.region)}</div>` : '';
+      const countNote = loc.sessions.length > 0 ? ` (${loc.sessions.length} ${loc.sessions.length === 1 ? 'trip' : 'trips'})` : '';
+      return `
+        <div style="min-width:170px;line-height:1.45;">
+          <div style="font-weight:600;font-size:14px;color:#0f172a;">${escapeHtml(loc.name)}</div>
+          ${subtitle}
+          <div style="margin-top:6px;font-size:13px;color:#0f172a;">Total: <strong>${days}</strong> ${days === 1 ? 'day' : 'days'}${countNote}</div>
+          <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-top:7px;font-size:12px;color:#0284c7;font-weight:600;text-decoration:none;">
+            Open in Google Maps &nearr;
+          </a>
+        </div>
+      `;
+    }
+
+    function buildClusterPopupHtml(members, totalDays) {
+      const rows = members.map(m => {
+        const d = getLocationDays(m);
+        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12px;color:#0f172a;padding:2px 0;">
+          <span>${escapeHtml(m.name)}</span>
+          <strong style="font-variant-numeric:tabular-nums;white-space:nowrap;">${d}d</strong>
+        </div>`;
+      }).join('');
+      return `
+        <div style="min-width:175px;line-height:1.4;">
+          <div style="font-weight:600;font-size:13px;color:#0f172a;margin-bottom:4px;">${members.length} resorts · Total ${totalDays} days</div>
+          <div style="border-top:1px solid #e2e8f0;padding-top:4px;">${rows}</div>
+          <div style="margin-top:6px;font-size:11px;color:#64748b;">Zoom in to separate resorts</div>
+        </div>
+      `;
+    }
+
+    function clusterLocationsByPixelDistance(locations) {
+      const clusters = [];
+      const points = locations.map(loc => ({
+        loc,
+        pt: map.latLngToContainerPoint([loc.lat, loc.lng])
+      }));
+
+      points.forEach(item => {
+        let matched = null;
+        for (const cluster of clusters) {
+          const dx = item.pt.x - cluster.pt.x;
+          const dy = item.pt.y - cluster.pt.y;
+          if (Math.hypot(dx, dy) <= CLUSTER_PIXEL_RADIUS) {
+            matched = cluster;
+            break;
+          }
+        }
+        if (matched) {
+          matched.members.push(item.loc);
+          const n = matched.members.length;
+          matched.lat = matched.members.reduce((s, m) => s + m.lat, 0) / n;
+          matched.lng = matched.members.reduce((s, m) => s + m.lng, 0) / n;
+          matched.pt = map.latLngToContainerPoint([matched.lat, matched.lng]);
+        } else {
+          clusters.push({
+            members: [item.loc],
+            lat: item.loc.lat,
+            lng: item.loc.lng,
+            pt: item.pt
+          });
+        }
+      });
+
+      return clusters;
+    }
+
+    function syncMarkers() {
+      markerLayer.clearLayers();
+      markersById.clear();
+
+      const clusters = clusterLocationsByPixelDistance(state.locations);
+
+      clusters.forEach(cluster => {
+        if (cluster.members.length === 1) {
+          const loc = cluster.members[0];
+          const days = getLocationDays(loc);
+          const isSel = loc.id === selectedId;
+          const icon = createPinIcon(days, isSel, false);
+          const marker = L.marker([loc.lat, loc.lng], { icon })
+            .addTo(markerLayer)
+            .bindPopup(buildPopupHtml(loc))
+            .bindTooltip(`${loc.name} · ${days} ${days === 1 ? 'day' : 'days'}`, { direction: 'top', offset: [0, -14] });
+
+          marker.on('click', () => {
+            selectLocation(loc.id, false);
+          });
+
+          markersById.set(loc.id, marker);
+        } else {
+          const totalDays = cluster.members.reduce((sum, m) => sum + getLocationDays(m), 0);
+          const hasSelected = cluster.members.some(m => m.id === selectedId);
+          const namesLabel = cluster.members.map(m => m.name).join(' + ');
+          const icon = createPinIcon(totalDays, hasSelected, true);
+
+          const marker = L.marker([cluster.lat, cluster.lng], { icon })
+            .addTo(markerLayer)
+            .bindTooltip(`${namesLabel} · Total ${totalDays} days`, { direction: 'top', offset: [0, -18] })
+            .bindPopup(buildClusterPopupHtml(cluster.members, totalDays));
+
+          marker.on('click', () => {
+            const bounds = L.latLngBounds(cluster.members.map(m => [m.lat, m.lng]));
+            const sameSpot = bounds.getNorthEast().equals(bounds.getSouthWest());
+            if (!sameSpot && map.getZoom() < 15) {
+              setActiveRegionBtn(null);
+              map.flyToBounds(bounds, { padding: [65, 65], maxZoom: 13, duration: 0.75, easeLinearity: 0.25 });
+            } else {
+              marker.openPopup();
+            }
+          });
+        }
+      });
+
+      if (pendingPopupId && markersById.has(pendingPopupId)) {
+        const m = markersById.get(pendingPopupId);
+        pendingPopupId = null;
+        m.openPopup();
+      }
+    }
+
+    function focusLocationOnMap(id, zoomLevel) {
+      const loc = state.locations.find(l => l.id === id);
+      if (!loc) return;
+      pendingPopupId = id;
+      setActiveRegionBtn(null);
+      const targetZoom = zoomLevel || 12;
+      map.flyTo([loc.lat, loc.lng], targetZoom, { duration: 0.75, easeLinearity: 0.25 });
+      if (markersById.has(id) && Math.abs(map.getZoom() - targetZoom) < 0.2) {
+        pendingPopupId = null;
+        syncMarkers();
+        const m = markersById.get(id);
+        if (m) m.openPopup();
+      }
+    }
+
+    map.on('zoomend', () => {
+      syncMarkers();
+    });
+
+    async function fetchWithTimeout(url, ms) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms || 3500);
+      try {
+        return await fetch(url, { signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // Public CORS-enabled Geocoding (Photon + Open-Meteo fallback)
+    async function geocodeResortName(queryName) {
+      const clean = queryName.trim();
+      if (!clean) return null;
+
+      const photonQueries = [`${clean} ski`, clean];
+      for (const q of photonQueries) {
+        try {
+          const res = await fetchWithTimeout(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=3`, 3500);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.features) && data.features.length > 0) {
+              const feat = data.features[0];
+              const coords = feat.geometry && feat.geometry.coordinates;
+              const props = feat.properties || {};
+              if (coords && coords.length >= 2) {
+                const regionParts = [props.city || props.county || props.state, props.country].filter(Boolean);
+                return {
+                  lat: Number(coords[1]),
+                  lng: Number(coords[0]),
+                  region: regionParts.join(', ') || props.name || clean,
+                  country: props.country || ''
+                };
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      try {
+        const res = await fetchWithTimeout(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=3&language=en&format=json`, 3500);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && Array.isArray(data.results) && data.results.length > 0) {
+            const top = data.results[0];
+            const regionParts = [top.admin1, top.country].filter(Boolean);
+            return {
+              lat: Number(top.latitude),
+              lng: Number(top.longitude),
+              region: regionParts.join(', ') || top.name || clean,
+              country: top.country || ''
+            };
+          }
+        }
+      } catch (e) {
+        return null;
+      }
+
+      return null;
+    }
+
+    function getChronologicalLocations() {
+      return [...state.locations].sort((a, b) => {
+        const da = getEarliestDate(a);
+        const db = getEarliestDate(b);
+        if (da && db) {
+          if (da !== db) return da.localeCompare(db);
+          return (a.order || 0) - (b.order || 0);
+        }
+        if (da && !db) return -1;
+        if (!da && db) return 1;
+        return (a.order || 0) - (b.order || 0);
+      });
+    }
+
+    function getTotalDays() {
+      return state.locations.reduce((sum, loc) => sum + getLocationDays(loc), 0);
+    }
+
+    function updateTotalsUI() {
+      const total = getTotalDays();
+      const count = state.locations.length;
+      const effDays = Number(state.effectiveLearningDays) || 0;
+
+      document.getElementById('totalDaysDisplay').textContent = `${total} ${total === 1 ? 'day' : 'days'}`;
+      document.getElementById('headerTotalDays').textContent = `${total} ${total === 1 ? 'day' : 'days'}`;
+      document.getElementById('headerLocationCount').textContent = `${count} ${count === 1 ? 'place' : 'places'}`;
+      document.getElementById('effectiveInput').value = effDays;
+    }
+
+    function updateSquareSelection() {
+      document.querySelectorAll('[data-square-id]').forEach(el => {
+        el.classList.toggle('selected', el.getAttribute('data-square-id') === selectedId);
+      });
+    }
+
+    function renderTimelineSquares() {
+      const grid = document.getElementById('timelineGrid');
+      const sorted = getChronologicalLocations();
+
+      if (sorted.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-muted">No skiing places logged yet. Add your first trip above.</div>`;
+        updateTotalsUI();
+        syncMarkers();
+        return;
+      }
+
+      grid.innerHTML = sorted.map((loc, idx) => {
+        const days = getLocationDays(loc);
+        const badgeClass = getRegionBadgeClass(loc);
+        const selClass = loc.id === selectedId ? ' selected' : '';
+        const earliest = getEarliestDate(loc);
+        const topLabel = earliest ? formatCompactDate(earliest) : (loc.group || `#${idx + 1}`);
+        const sessionCountBadge = loc.sessions.length > 1
+          ? `<span class="session-count-dot" title="${loc.sessions.length} separate trips">${loc.sessions.length}×</span>`
+          : '';
+
+        return `
+          <button type="button" class="resort-square${selClass}" data-square-id="${escapeHtml(loc.id)}" title="Click to view details for ${escapeHtml(loc.name)}">
+            ${sessionCountBadge}
+            <span class="text-[10px] font-medium text-muted tracking-wide truncate max-w-full">${escapeHtml(topLabel)}</span>
+            <div class="ski-badge-icon ${badgeClass}">
+              ${renderSkierSvg(21)}
+            </div>
+            <div class="w-full min-w-0">
+              <div class="text-xs font-semibold truncate">${escapeHtml(loc.name)}</div>
+              <div class="text-[11px] font-medium text-sky-600 dark:text-sky-400 tabular-nums mt-0.5">${days} ${days === 1 ? 'day' : 'days'}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      updateTotalsUI();
+      syncMarkers();
+    }
+
+    // PART 3: Inline Details Tab Rendering
+    function renderDetailsPanel() {
+      const blankState = document.getElementById('detailsBlankState');
+      const contentState = document.getElementById('detailsContentState');
+      const clearBtn = document.getElementById('clearSelectionBtn');
+
+      const loc = state.locations.find(l => l.id === selectedId);
+      if (!loc) {
+        blankState.classList.remove('hidden');
+        contentState.classList.add('hidden');
+        contentState.innerHTML = '';
+        clearBtn.classList.add('hidden');
+        return;
+      }
+
+      blankState.classList.add('hidden');
+      contentState.classList.remove('hidden');
+      clearBtn.classList.remove('hidden');
+
+      const totalLocDays = getLocationDays(loc);
+      const badgeClass = getRegionBadgeClass(loc);
+      const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.lat + ',' + loc.lng)}`;
+
+      const sortedSessions = [...loc.sessions].sort((a, b) => (a.startDate || '').localeCompare(b.startDate || ''));
+
+      const breakdownHtml = sortedSessions.length > 0
+        ? sortedSessions.map(sess => `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg surface-subtle border border-theme text-xs">
+              <span class="font-medium truncate">${escapeHtml(formatSessionRange(sess))}</span>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span class="text-sky-600 dark:text-sky-400 font-semibold tabular-nums">${sess.days} ${sess.days === 1 ? 'day' : 'days'}</span>
+                <button type="button" data-action="delete-session" data-session-id="${escapeHtml(sess.id)}" class="text-muted hover:text-red-500 transition text-sm leading-none px-1" title="Remove this trip">&times;</button>
+              </div>
+            </div>
+          `).join('')
+        : `<div class="px-3 py-2.5 rounded-lg surface-subtle border border-dashed border-theme text-xs text-muted">
+             Initial total: <strong class="text-slate-700 dark:text-slate-200">${totalLocDays} ${totalLocDays === 1 ? 'day' : 'days'}</strong> (add dated sessions below to replace with a day-by-day breakdown).
+           </div>`;
+
+      contentState.innerHTML = `
+        <!-- Top Identity Row -->
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${badgeClass}">
+              ${renderSkierSvg(20)}
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-base font-semibold truncate">${escapeHtml(loc.name)}</h3>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 tabular-nums whitespace-nowrap">
+                  ${totalLocDays} ${totalLocDays === 1 ? 'day' : 'days'}
+                </span>
+              </div>
+              <p class="text-xs text-muted truncate">${escapeHtml(loc.region || 'Skiing destination')} · <span class="tabular-nums">${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}</span></p>
+            </div>
+          </div>
+          <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap flex-shrink-0 pt-1">
+            Google Maps &nearr;
+          </a>
+        </div>
+
+        <!-- Inline Resort Rename -->
+        <form id="detailRenameForm" class="flex items-end gap-2 pt-1">
+          <div class="flex-1 min-w-0">
+            <label for="detailNameInput" class="block text-[11px] font-medium text-muted mb-1">Resort Name (auto-updates map pin)</label>
+            <input id="detailNameInput" type="text" value="${escapeHtml(loc.name)}" required class="field-input" />
+          </div>
+          <button id="detailRenameBtn" type="submit" class="text-xs px-3 py-1.5 rounded-lg surface-flat font-medium hover:border-sky-500 transition flex-shrink-0 h-[31px]">
+            Update
+          </button>
+        </form>
+
+        <!-- Date / Period Breakdown -->
+        <div class="space-y-2 pt-1 border-t border-theme">
+          <div class="flex items-center justify-between pt-2">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-muted">Date &amp; Trip Breakdown</span>
+            <span class="text-[11px] text-muted tabular-nums">${sortedSessions.length} ${sortedSessions.length === 1 ? 'session' : 'sessions'}</span>
+          </div>
+          <div class="space-y-1.5 max-h-[150px] overflow-y-auto pr-0.5">
+            ${breakdownHtml}
+          </div>
+        </div>
+
+        <!-- Add Another Period / Separate Day directly to this resort -->
+        <form id="addSessionForm" class="pt-2 border-t border-theme space-y-2">
+          <div class="text-[11px] font-medium text-muted">Add another period or separate day to ${escapeHtml(loc.name)}</div>
+          <div class="grid grid-cols-[1fr_auto_1fr_64px_auto] items-center gap-1.5">
+            <input id="sessStartDate" type="date" required aria-label="Session from date" class="field-input !px-2 min-w-0" />
+            <span class="text-muted text-xs">–</span>
+            <input id="sessEndDate" type="date" required aria-label="Session to date" class="field-input !px-2 min-w-0" />
+            <div id="sessDaysDisplay" class="field-readonly !px-1">—</div>
+            <button type="submit" class="text-xs px-3 py-1.5 rounded-lg bg-sky-600 text-white font-medium hover:bg-sky-700 transition h-[31px]">
+              Add
+            </button>
+          </div>
+          <p id="sessError" class="hidden text-xs text-red-500"></p>
+        </form>
+
+        <!-- Bottom Action Row -->
+        <div class="flex items-center justify-between pt-2 mt-auto border-t border-theme">
+          <span id="detailStatusMsg" class="text-[11px] text-sky-600 dark:text-sky-400"></span>
+          <button id="detailDeleteResortBtn" type="button" class="text-xs font-medium text-red-500 hover:underline">
+            Delete resort
+          </button>
+        </div>
+      `;
+
+      // Bind rename form (saves immediately + auto-saves on change, then updates map pin)
+      async function applyDetailRename() {
+        const nameInput = document.getElementById('detailNameInput');
+        if (!nameInput) return;
+        const newName = nameInput.value.trim();
+        if (!newName) return;
+
+        loc.name = newName;
+        saveState();
+        renderTimelineSquares();
+
+        const btn = document.getElementById('detailRenameBtn');
+        const msg = document.getElementById('detailStatusMsg');
+        if (btn) { btn.disabled = true; btn.textContent = 'Locating...'; }
+        if (msg) msg.textContent = `Finding "${newName}"...`;
+
+        const geo = await geocodeResortName(newName);
+        if (btn) { btn.disabled = false; btn.textContent = 'Update'; }
+
+        if (geo && !Number.isNaN(geo.lat) && !Number.isNaN(geo.lng)) {
+          loc.lat = geo.lat;
+          loc.lng = geo.lng;
+          loc.region = geo.region;
+          if (geo.country) loc.group = geo.country;
+          setMapStatus(`Moved "${newName}" to ${geo.region}`, true, 4000);
+        } else {
+          setMapStatus(`Renamed "${newName}" (kept pin)`, false, 3500);
+        }
+
+        saveState();
+        renderTimelineSquares();
+        renderDetailsPanel();
+        focusLocationOnMap(loc.id, 11);
+      }
+
+      const detailNameEl = document.getElementById('detailNameInput');
+      detailNameEl.addEventListener('input', () => {
+        const val = detailNameEl.value.trim();
+        if (val && val !== loc.name) {
+          loc.name = val;
+          saveState();
+          renderTimelineSquares();
+          const titleEl = contentState.querySelector('h3');
+          if (titleEl) titleEl.textContent = val;
+        }
+      });
+
+      document.getElementById('detailRenameForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        applyDetailRename();
+      });
+
+      detailNameEl.addEventListener('change', () => {
+        applyDetailRename();
+      });
+
+      // Bind live computed days for new session form inside Part 3
+      const sStart = document.getElementById('sessStartDate');
+      const sEnd = document.getElementById('sessEndDate');
+      const sDays = document.getElementById('sessDaysDisplay');
+      const sErr = document.getElementById('sessError');
+
+      function syncSessionDays() {
+        const d = computeInclusiveDays(sStart.value, sEnd.value);
+        if (d === null) {
+          sDays.textContent = '—';
+        } else {
+          sDays.textContent = `${d}d`;
+        }
+      }
+      const todayIso = getTodayIso();
+      sStart.value = todayIso;
+      sEnd.value = todayIso;
+      syncSessionDays();
+      sStart.addEventListener('change', syncSessionDays);
+      sEnd.addEventListener('change', syncSessionDays);
+
+      document.getElementById('addSessionForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const d = computeInclusiveDays(sStart.value, sEnd.value);
+        if (d === null) {
+          sErr.textContent = 'Please select valid From and To dates (To ≥ From).';
+          sErr.classList.remove('hidden');
+          return;
+        }
+        sErr.classList.add('hidden');
+        loc.sessions.push({
+          id: 'sess-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+          startDate: sStart.value,
+          endDate: sEnd.value,
+          days: d
+        });
+        saveState();
+        renderTimelineSquares();
+        renderDetailsPanel();
+      });
+
+      // Delete individual session
+      contentState.querySelectorAll('[data-action="delete-session"]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sid = btn.getAttribute('data-session-id');
+          loc.sessions = loc.sessions.filter(s => s.id !== sid);
+          saveState();
+          renderTimelineSquares();
+          renderDetailsPanel();
+        });
+      });
+
+      // Delete entire resort
+      document.getElementById('detailDeleteResortBtn').addEventListener('click', () => {
+        state.locations = state.locations.filter(l => l.id !== loc.id);
+        selectedId = null;
+        saveState();
+        renderTimelineSquares();
+        renderDetailsPanel();
+        map.closePopup();
+      });
+    }
+
+    function selectLocation(id, shouldFly) {
+      selectedId = id;
+      saveState();
+      updateSquareSelection();
+      renderDetailsPanel();
+      if (shouldFly) {
+        focusLocationOnMap(id, 12);
+      } else {
+        syncMarkers();
+        const m = markersById.get(id);
+        if (m) m.openPopup();
+      }
+    }
+
+    document.getElementById('clearSelectionBtn').addEventListener('click', () => {
+      selectedId = null;
+      saveState();
+      updateSquareSelection();
+      renderDetailsPanel();
+      map.closePopup();
+      syncMarkers();
+    });
+
+    // Click a resort square -> update Part 3 & zoom map
+    document.getElementById('timelineGrid').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-square-id]');
+      if (!card) return;
+      const id = card.getAttribute('data-square-id');
+      if (id) selectLocation(id, true);
+    });
+
+    // PART 1: Auto-compute Days from From & To (read-only)
+    const newStartInput = document.getElementById('newStartDate');
+    const newEndInput = document.getElementById('newEndDate');
+    const newDaysDisplay = document.getElementById('newDaysDisplay');
+
+    function resetAddDatesToToday() {
+      const todayIso = getTodayIso();
+      newStartInput.value = todayIso;
+      newEndInput.value = todayIso;
+      syncAddFormDays();
+    }
+
+    function syncAddFormDays() {
+      const d = computeInclusiveDays(newStartInput.value, newEndInput.value);
+      newDaysDisplay.textContent = d === null ? '—' : `${d} ${d === 1 ? 'day' : 'days'}`;
+    }
+
+    newStartInput.addEventListener('change', syncAddFormDays);
+    newEndInput.addEventListener('change', syncAddFormDays);
+    resetAddDatesToToday();
+
+    // Pick pin on map
+    const pickBtn = document.getElementById('pickOnMapBtn');
+    const pickedHint = document.getElementById('pickedCoordsHint');
+    const mapContainer = document.getElementById('map');
+
+    function setPickingMode(active) {
+      isPickingCoords = active;
+      mapContainer.classList.toggle('map-picking', active);
+      pickBtn.textContent = active ? 'Click anywhere on map...' : 'Pick pin on map';
+      setMapStatus(active ? 'Click map to choose coordinates' : 'Zoom out to view summed days', active, 0);
+    }
+
+    pickBtn.addEventListener('click', () => setPickingMode(!isPickingCoords));
+
+    map.on('click', (e) => {
+      if (!isPickingCoords) return;
+      pickedCoords = { lat: Number(e.latlng.lat.toFixed(4)), lng: Number(e.latlng.lng.toFixed(4)) };
+      pickedHint.textContent = `Pinned: ${pickedCoords.lat}, ${pickedCoords.lng}`;
+      setPickingMode(false);
+    });
+
+    // Submit Part 1 Entry (merges into existing resort if same name, otherwise creates new square)
+    const addForm = document.getElementById('addLocationForm');
+    const addFormError = document.getElementById('addFormError');
+    const submitAddBtn = document.getElementById('submitAddBtn');
+
+    addForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('newName').value.trim();
+      const startDate = newStartInput.value;
+      const endDate = newEndInput.value;
+      const days = computeInclusiveDays(startDate, endDate);
+
+      if (!name) {
+        addFormError.textContent = 'Please enter a skiing place name.';
+        addFormError.classList.remove('hidden');
+        return;
+      }
+      if (days === null) {
+        addFormError.textContent = 'Please select valid From and To dates (To must be the same as or after From).';
+        addFormError.classList.remove('hidden');
+        return;
+      }
+
+      addFormError.classList.add('hidden');
+      const newSession = {
+        id: 'sess-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        startDate,
+        endDate,
+        days
+      };
+
+      // Check if resort already exists (case-insensitive) -> merge session into breakdown
+      const existing = state.locations.find(l => l.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        existing.sessions.push(newSession);
+        pickedCoords = null;
+        pickedHint.textContent = 'Auto-locates place; merges if same name';
+        addForm.reset();
+        resetAddDatesToToday();
+        saveState();
+        renderTimelineSquares();
+        selectLocation(existing.id, true);
+        setMapStatus(`Added ${days}d session to "${existing.name}"`, true, 4000);
+        return;
+      }
+
+      // Otherwise geocode new resort
+      let lat, lng, region = '', group = '';
+      if (pickedCoords) {
+        lat = pickedCoords.lat;
+        lng = pickedCoords.lng;
+        region = `${lat.toFixed(2)}, ${lng.toFixed(2)}`;
+      } else {
+        submitAddBtn.disabled = true;
+        submitAddBtn.textContent = 'Locating...';
+        setMapStatus(`Searching location for "${name}"...`, true, 0);
+        const geo = await geocodeResortName(name);
+        submitAddBtn.disabled = false;
+        submitAddBtn.textContent = 'Add to Timeline';
+
+        if (!geo) {
+          addFormError.textContent = `Could not auto-locate "${name}". Click "Pick pin on map" to place it manually.`;
+          addFormError.classList.remove('hidden');
+          setMapStatus('Zoom out to view summed days', false, 0);
+          return;
+        }
+        lat = geo.lat;
+        lng = geo.lng;
+        region = geo.region;
+        group = geo.country || '';
+      }
+
+      const maxOrder = state.locations.reduce((m, l) => Math.max(m, l.order || 0), 0);
+      const id = 'loc-' + Date.now();
+      state.locations.push({
+        id,
+        name,
+        region: region || `${lat.toFixed(2)}, ${lng.toFixed(2)}`,
+        group,
+        baseDays: 0,
+        sessions: [newSession],
+        lat,
+        lng,
+        order: maxOrder + 1
+      });
+
+      pickedCoords = null;
+      pickedHint.textContent = 'Auto-locates place; merges if same name';
+      addForm.reset();
+      resetAddDatesToToday();
+      saveState();
+      renderTimelineSquares();
+      selectLocation(id, true);
+      setMapStatus(`Added "${name}" (${days} ${days === 1 ? 'day' : 'days'})`, true, 4000);
+    });
+
+    // Effective Learning Controls
+    const effInput = document.getElementById('effectiveInput');
+    effInput.addEventListener('input', () => {
+      const parsed = parseInt(effInput.value, 10);
+      state.effectiveLearningDays = Number.isNaN(parsed) || parsed < 0 ? 0 : parsed;
+      saveState();
+    });
+
+    document.getElementById('effectiveDecBtn').addEventListener('click', () => {
+      state.effectiveLearningDays = Math.max(0, (Number(state.effectiveLearningDays) || 0) - 1);
+      saveState();
+      updateTotalsUI();
+    });
+
+    document.getElementById('effectiveIncBtn').addEventListener('click', () => {
+      state.effectiveLearningDays = (Number(state.effectiveLearningDays) || 0) + 1;
+      saveState();
+      updateTotalsUI();
+    });
+
+    // Region View Controls
+    document.getElementById('viewWorldBtn').addEventListener('click', () => {
+      map.closePopup();
+      selectedId = null;
+      setActiveRegionBtn('viewWorldBtn');
+      updateSquareSelection();
+      renderDetailsPanel();
+      syncMarkers();
+      fitAllMarkers(true);
+    });
+
+    document.getElementById('viewCanadaBtn').addEventListener('click', () => {
+      setActiveRegionBtn('viewCanadaBtn');
+      const canadaLocs = state.locations.filter(l => l.lng < -50);
+      if (canadaLocs.length > 0) {
+        map.flyToBounds(L.latLngBounds(canadaLocs.map(l => [l.lat, l.lng])), { padding: [55, 55], maxZoom: 8.5, duration: 0.75, easeLinearity: 0.25 });
+      } else {
+        map.flyTo([51.1, -115.3], 7, { duration: 0.75, easeLinearity: 0.25 });
+      }
+    });
+
+    document.getElementById('viewJapanBtn').addEventListener('click', () => {
+      setActiveRegionBtn('viewJapanBtn');
+      const japanLocs = state.locations.filter(l => l.lng > 128 && l.lat > 30);
+      if (japanLocs.length > 0) {
+        map.flyToBounds(L.latLngBounds(japanLocs.map(l => [l.lat, l.lng])), { padding: [55, 55], maxZoom: 7, duration: 0.75, easeLinearity: 0.25 });
+      } else {
+        map.flyTo([39.5, 139.5], 5.5, { duration: 0.75, easeLinearity: 0.25 });
+      }
+    });
+
+    document.getElementById('viewChinaBtn').addEventListener('click', () => {
+      setActiveRegionBtn('viewChinaBtn');
+      const chinaLocs = state.locations.filter(l => l.lng >= 100 && l.lng <= 125 && l.lat < 30);
+      if (chinaLocs.length > 0) {
+        map.flyToBounds(L.latLngBounds(chinaLocs.map(l => [l.lat, l.lng])), { padding: [65, 65], maxZoom: 9.5, duration: 0.75, easeLinearity: 0.25 });
+      } else {
+        map.flyTo([22.8, 113.6], 8.5, { duration: 0.75, easeLinearity: 0.25 });
+      }
+    });
+
+    // Theme Toggle
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    function applyTheme(isDark) {
+      document.documentElement.classList.toggle('dark', isDark);
+      themeToggleBtn.textContent = isDark ? 'Light mode' : 'Dark mode';
+      try {
+        localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+      } catch (e) {}
+    }
+
+    let initialDark = false;
+    try {
+      initialDark = localStorage.getItem(THEME_KEY) === 'dark';
+    } catch (e) {}
+    applyTheme(initialDark);
+
+    themeToggleBtn.addEventListener('click', () => {
+      applyTheme(!document.documentElement.classList.contains('dark'));
+    });
+
+    // Export / Import JSON Backup
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `skiing-log-${getTodayIso()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setMapStatus('Exported skiing log JSON', true, 3000);
+    });
+
+    const importFileInput = document.getElementById('importFileInput');
+    document.getElementById('importBtn').addEventListener('click', () => {
+      importFileInput.value = '';
+      importFileInput.click();
+    });
+
+    importFileInput.addEventListener('change', () => {
+      const file = importFileInput.files && importFileInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const parsed = tryParseCandidate(String(reader.result || ''));
+        if (!parsed) {
+          setMapStatus('Invalid JSON backup file', false, 3500);
+          return;
+        }
+        state = parsed;
+        selectedId = (state.selectedId && state.locations.some(l => l.id === state.selectedId)) ? state.selectedId : null;
+        saveState();
+        renderTimelineSquares();
+        renderDetailsPanel();
+        fitAllMarkers(true);
+        setMapStatus('Imported skiing log backup', true, 3500);
+      };
+      reader.readAsText(file);
+    });
+
+    // Reset Button (two-click inline confirm)
+    const resetBtn = document.getElementById('resetBtn');
+    resetBtn.addEventListener('click', () => {
+      if (!resetArmed) {
+        resetArmed = true;
+        resetBtn.textContent = 'Confirm reset?';
+        resetBtn.classList.add('text-red-500');
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          resetArmed = false;
+          resetBtn.textContent = 'Reset';
+          resetBtn.classList.remove('text-red-500');
+        }, 3500);
+        return;
+      }
+
+      clearTimeout(resetTimer);
+      resetArmed = false;
+      resetBtn.textContent = 'Reset';
+      resetBtn.classList.remove('text-red-500');
+      state = cloneDefaultState();
+      selectedId = null;
+      setActiveRegionBtn('viewWorldBtn');
+      saveState();
+      renderTimelineSquares();
+      renderDetailsPanel();
+      map.closePopup();
+      fitAllMarkers(true);
+    });
+
+    function flushStateSync() {
+      if (state && state.updatedAt) {
+        const serialized = JSON.stringify(state);
+        try { localStorage.setItem(STORAGE_KEY, serialized); } catch (e) {}
+        try { sessionStorage.setItem(STORAGE_KEY, serialized); } catch (e) {}
+      }
+    }
+
+    window.addEventListener('pagehide', flushStateSync);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushStateSync();
+    });
+
+    // Check if localStorage is writable on startup so Safari users know immediately if hosted directly vs embedded
+    (function verifyStorageOnLoad() {
+      let ok = false;
+      try {
+        const probe = '__skilog_probe__';
+        localStorage.setItem(probe, '1');
+        ok = localStorage.getItem(probe) === '1';
+        localStorage.removeItem(probe);
+      } catch (e) {}
+      const txt = document.getElementById('saveIndicatorText');
+      if (txt && !ok) {
+        txt.textContent = 'Host directly for auto-save';
+      }
+    })();
+
+    // Initial Render
+    renderTimelineSquares();
+    renderDetailsPanel();
+    if (selectedId) {
+      focusLocationOnMap(selectedId, 12);
+    } else {
+      fitAllMarkers(false);
+    }
+    hydrateFromIdb();
+  </script>
+</body>
+</html>
