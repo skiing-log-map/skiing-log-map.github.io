@@ -419,8 +419,15 @@
               <button id="viewJapanBtn" type="button" class="seg-btn text-xs font-medium px-2.5 py-1 rounded-lg surface-flat">Japan</button>
               <button id="viewChinaBtn" type="button" class="seg-btn text-xs font-medium px-2.5 py-1 rounded-lg surface-flat">China</button>
             </div>
-            <div id="mapStatusText" class="text-xs text-muted truncate max-w-[260px]">
-              Zoom out to view summed days
+            <div class="flex items-center gap-2 flex-wrap">
+              <div class="inline-flex items-center rounded-lg border border-theme overflow-hidden text-xs font-medium" role="group" aria-label="Map layer">
+                <button id="layerStreetBtn" type="button" class="seg-btn active px-2.5 py-1 border-0">Street</button>
+                <button id="layerSatelliteBtn" type="button" class="seg-btn px-2.5 py-1 border-0 border-l border-theme">Satellite</button>
+                <button id="layerTerrainBtn" type="button" class="seg-btn px-2.5 py-1 border-0 border-l border-theme">Terrain</button>
+              </div>
+              <div id="mapStatusText" class="text-xs text-muted truncate max-w-[180px] hidden sm:block">
+                Zoom out to view summed days
+              </div>
             </div>
           </div>
 
@@ -452,6 +459,7 @@
   <script>
     const STORAGE_KEY = 'skiing_log_state_v5';
     const THEME_KEY = 'skiing_log_theme_v1';
+    const MAP_LAYER_KEY = 'skiing_log_map_layer_v1';
 
     function getTodayIso() {
       const now = new Date();
@@ -741,10 +749,54 @@
       worldCopyJump: true
     });
 
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      attribution: 'Tiles &copy; Esri',
-      maxZoom: 18
-    }).addTo(map);
+    map.attributionControl.setPrefix('Leaflet');
+
+    const MAP_LAYERS = {
+      street: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri',
+        maxZoom: 18
+      }),
+      satellite: L.layerGroup([
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Imagery &copy; Esri',
+          maxZoom: 18
+        }),
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Labels &copy; Esri',
+          maxZoom: 18
+        })
+      ]),
+      terrain: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Topo &copy; Esri',
+        maxZoom: 18
+      })
+    };
+
+    let activeBaseLayer = null;
+    function setMapLayer(layerKey, persist = true) {
+      const key = MAP_LAYERS[layerKey] ? layerKey : 'street';
+      if (activeBaseLayer) map.removeLayer(activeBaseLayer);
+      activeBaseLayer = MAP_LAYERS[key];
+      activeBaseLayer.addTo(map);
+      document.getElementById('layerStreetBtn')?.classList.toggle('active', key === 'street');
+      document.getElementById('layerSatelliteBtn')?.classList.toggle('active', key === 'satellite');
+      document.getElementById('layerTerrainBtn')?.classList.toggle('active', key === 'terrain');
+      if (persist) {
+        try {
+          localStorage.setItem(MAP_LAYER_KEY, key);
+        } catch (e) {}
+      }
+    }
+
+    let initialMapLayer = 'street';
+    try {
+      initialMapLayer = localStorage.getItem(MAP_LAYER_KEY) || 'street';
+    } catch (e) {}
+    setMapLayer(initialMapLayer, false);
+
+    document.getElementById('layerStreetBtn')?.addEventListener('click', () => setMapLayer('street'));
+    document.getElementById('layerSatelliteBtn')?.addEventListener('click', () => setMapLayer('satellite'));
+    document.getElementById('layerTerrainBtn')?.addEventListener('click', () => setMapLayer('terrain'));
 
     const markerLayer = L.layerGroup().addTo(map);
     const markersById = new Map();
