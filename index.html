@@ -303,7 +303,7 @@
           <span class="text-muted">Total</span>
           <span id="headerTotalDays" class="font-semibold tabular-nums">0 days</span>
           <span class="text-muted">·</span>
-          <span id="headerLocationCount" class="font-medium text-muted tabular-nums">9 places</span>
+          <span id="headerLocationCount" class="font-medium text-muted tabular-nums">0 places</span>
         </div>
         <button id="exportBtn" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg surface-flat text-muted hover:text-sky-600 dark:hover:text-sky-400 transition" title="Export your skiing log as JSON">
           Export
@@ -462,18 +462,8 @@
     }
 
     const DEFAULT_STATE = {
-      locations: [
-        { id: 'olympic', name: 'Olympic', region: 'Calgary, Alberta, Canada', group: 'Canada', baseDays: 0, sessions: [], lat: 51.0824, lng: -114.2153, order: 1 },
-        { id: 'nakiska', name: 'Nakiska', region: 'Kananaskis, Alberta, Canada', group: 'Canada', baseDays: 0, sessions: [], lat: 50.9400, lng: -115.1900, order: 2 },
-        { id: 'sunshine', name: 'Sunshine', region: 'Banff, Alberta, Canada', group: 'Canada', baseDays: 0, sessions: [], lat: 51.0786, lng: -115.7800, order: 3 },
-        { id: 'lake-louise', name: 'Lake Louise', region: 'Lake Louise, Alberta, Canada', group: 'Canada', baseDays: 0, sessions: [], lat: 51.4419, lng: -116.1606, order: 4 },
-        { id: 'niseko', name: 'Niseko', region: 'Hokkaido, Japan', group: 'Japan', baseDays: 0, sessions: [], lat: 42.8000, lng: 140.6833, order: 5 },
-        { id: 'gala', name: 'GALA', region: 'Niigata, Japan', group: 'Japan', baseDays: 0, sessions: [], lat: 36.9506, lng: 138.7994, order: 6 },
-        { id: 'yuzawa', name: 'Yuzawa', region: 'Niigata, Japan', group: 'Japan', baseDays: 0, sessions: [], lat: 36.9340, lng: 138.8174, order: 7 },
-        { id: 'shenzhen', name: 'Shenzhen', region: 'Guangdong, China', group: 'China', baseDays: 0, sessions: [], lat: 22.5467, lng: 114.0544, order: 8 },
-        { id: 'guangzhou', name: 'Guangzhou', region: 'Guangdong, China', group: 'China', baseDays: 0, sessions: [], lat: 23.1300, lng: 113.2600, order: 9 }
-      ],
-      effectiveLearningDays: 13,
+      locations: [],
+      effectiveLearningDays: 0,
       updatedAt: 0
     };
 
