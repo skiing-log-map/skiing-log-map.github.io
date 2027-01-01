@@ -1439,25 +1439,25 @@
         }
       }
       const todayIso = getTodayIso();
+      let sEndEdited = false;
       sStart.value = todayIso;
-      sEnd.min = todayIso; sEnd.value = todayIso;
+      sEnd.value = todayIso;
+      sStart.removeAttribute('min');
+      sEnd.removeAttribute('min');
       syncSessionDays();
       sStart.addEventListener('change', () => {
-        if (sStart.value) {
-          sEnd.min = sStart.value;
+        if (sStart.value && (!sEndEdited || !sEnd.value || sEnd.value < sStart.value)) {
           sEnd.value = sStart.value;
-          syncSessionDays();
-          setTimeout(() => {
-            sEnd.focus();
-            if (typeof sEnd.showPicker === 'function') {
-              try { sEnd.showPicker(); } catch (e) {}
-            }
-          }, 30);
-          return;
         }
         syncSessionDays();
       });
-      sEnd.addEventListener('change', syncSessionDays);
+      sEnd.addEventListener('change', () => {
+        sEndEdited = true;
+        if (sEnd.value && (!sStart.value || sStart.value > sEnd.value)) {
+          sStart.value = sEnd.value;
+        }
+        syncSessionDays();
+      });
 
       document.getElementById('addSessionForm').addEventListener('submit', (e) => {
         e.preventDefault();
@@ -1537,10 +1537,15 @@
     const newEndInput = document.getElementById('newEndDate');
     const newDaysDisplay = document.getElementById('newDaysDisplay');
 
+    let newEndManuallyEdited = false;
+
     function resetAddDatesToToday() {
       const todayIso = getTodayIso();
+      newEndManuallyEdited = false;
       newStartInput.value = todayIso;
-      newEndInput.min = todayIso; newEndInput.value = todayIso;
+      newEndInput.value = todayIso;
+      newStartInput.removeAttribute('min');
+      newEndInput.removeAttribute('min');
       syncAddFormDays();
     }
 
@@ -1550,21 +1555,18 @@
     }
 
     newStartInput.addEventListener('change', () => {
-      if (newStartInput.value) {
-        newEndInput.min = newStartInput.value;
+      if (newStartInput.value && (!newEndManuallyEdited || !newEndInput.value || newEndInput.value < newStartInput.value)) {
         newEndInput.value = newStartInput.value;
-        syncAddFormDays();
-        setTimeout(() => {
-          newEndInput.focus();
-          if (typeof newEndInput.showPicker === 'function') {
-            try { newEndInput.showPicker(); } catch (e) {}
-          }
-        }, 30);
-        return;
       }
       syncAddFormDays();
     });
-    newEndInput.addEventListener('change', syncAddFormDays);
+    newEndInput.addEventListener('change', () => {
+      newEndManuallyEdited = true;
+      if (newEndInput.value && (!newStartInput.value || newStartInput.value > newEndInput.value)) {
+        newStartInput.value = newEndInput.value;
+      }
+      syncAddFormDays();
+    });
     resetAddDatesToToday();
 
     // Pick pin on map
