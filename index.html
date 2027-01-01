@@ -1059,11 +1059,87 @@
     }
 
     // Public CORS-enabled Geocoding (Photon + Open-Meteo fallback)
+    function toSimplifiedSkiQuery(text) {
+      const map = {
+        '廣':'广','創':'创','蹟':'迹','跡':'迹','熱':'热','奇':'奇','華':'华','發':'发',
+        '魯':'鲁','壽':'寿','禮':'礼','萬':'万','長':'长','亞':'亚','國':'国','場':'场',
+        '灣':'湾','島':'岛','縣':'县','區':'区','鎮':'镇','嶺':'岭','龍':'龙','飛':'飞',
+        '雲':'云','頂':'顶','爾':'尔','濱':'滨','瀋':'沈','陽':'阳','銀':'银','鐵':'铁',
+        '關':'关','東':'东','門':'门','頭':'头','園':'园','館':'馆','樂':'乐','麗':'丽',
+        '鳳':'凤','蘇':'苏','無':'无','錫':'锡','漢':'汉','慶':'庆','貴':'贵','蘭':'兰',
+        '寧':'宁','寶':'宝'
+      };
+      return String(text || '').split('').map(ch => map[ch] || ch).join('');
+    }
+
     async function geocodeResortName(queryName) {
       const clean = queryName.trim();
       if (!clean) return null;
 
-      const photonQueries = [`${clean} ski`, clean];
+      const simplified = toSimplifiedSkiQuery(clean);
+      const normLower = simplified.toLowerCase();
+
+      if (
+        normLower.includes('广州融创') ||
+        normLower.includes('广州热雪奇迹') ||
+        normLower.includes('guangzhou sunac') ||
+        normLower.includes('guangzhou bonski')
+      ) {
+        return {
+          lat: 23.4328,
+          lng: 113.2306,
+          region: 'Guangzhou, China',
+          country: 'China'
+        };
+      }
+
+      const hasCjk = /[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(clean);
+      const candidates = [];
+      if (simplified !== clean) candidates.push(simplified);
+      candidates.push(clean);
+
+      for (const q of candidates) {
+        try {
+          const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&singleLine=${encodeURIComponent(q)}&maxLocations=3&outFields=City,Region,Country,PlaceName,Place_addr`;
+          const res = await fetchWithTimeout(url, 4000);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.candidates) && data.candidates.length > 0) {
+              const best = data.candidates[0];
+              if (best.location && typeof best.location.y === 'number' && typeof best.location.x === 'number') {
+                const attrs = best.attributes || {};
+                const regionParts = [attrs.City || attrs.Region, attrs.Country].filter(Boolean);
+                return {
+                  lat: Number(best.location.y),
+                  lng: Number(best.location.x),
+                  region: regionParts.join(', ') || best.address || clean,
+                  country: attrs.Country || ''
+                };
+              }
+            }
+          }
+        } catch (e) {}
+      }
+
+      for (const q of candidates) {
+        try {
+          const res = await fetchWithTimeout(`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&limit=3`, 4000);
+          if (res.ok) {
+            const rows = await res.json();
+            if (Array.isArray(rows) && rows.length > 0) {
+              const top = rows[0];
+              return {
+                lat: Number(top.lat),
+                lng: Number(top.lon),
+                region: top.display_name ? top.display_name.split(',').slice(0, 2).join(', ').trim() : clean,
+                country: ''
+              };
+            }
+          }
+        } catch (e) {}
+      }
+
+      const photonQueries = hasCjk ? candidates : [`${clean} ski`, clean];
       for (const q of photonQueries) {
         try {
           const res = await fetchWithTimeout(`https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=3`, 3500);
@@ -1087,23 +1163,24 @@
         } catch (e) {}
       }
 
-      try {
-        const res = await fetchWithTimeout(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(clean)}&count=3&language=en&format=json`, 3500);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && Array.isArray(data.results) && data.results.length > 0) {
-            const top = data.results[0];
-            const regionParts = [top.admin1, top.country].filter(Boolean);
-            return {
-              lat: Number(top.latitude),
-              lng: Number(top.longitude),
-              region: regionParts.join(', ') || top.name || clean,
-              country: top.country || ''
-            };
+      for (const q of candidates) {
+        try {
+          const lang = hasCjk ? 'zh' : 'en';
+          const res = await fetchWithTimeout(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=3&language=${lang}&format=json`, 3500);
+          if (res.ok) {
+            const data = await res.json();
+            if (data && Array.isArray(data.results) && data.results.length > 0) {
+              const top = data.results[0];
+              const regionParts = [top.admin1, top.country].filter(Boolean);
+              return {
+                lat: Number(top.latitude),
+                lng: Number(top.longitude),
+                region: regionParts.join(', ') || top.name || clean,
+                country: top.country || ''
+              };
+            }
           }
-        }
-      } catch (e) {
-        return null;
+        } catch (e) {}
       }
 
       return null;
@@ -1363,9 +1440,9 @@
       }
       const todayIso = getTodayIso();
       sStart.value = todayIso;
-      sEnd.value = todayIso;
+      sEnd.min = todayIso; sEnd.value = todayIso;
       syncSessionDays();
-      sStart.addEventListener('change', syncSessionDays);
+      sStart.addEventListener('change', () => { if (sStart.value) { sEnd.min = sStart.value; sEnd.value = sStart.value; } syncSessionDays(); });
       sEnd.addEventListener('change', syncSessionDays);
 
       document.getElementById('addSessionForm').addEventListener('submit', (e) => {
@@ -1449,7 +1526,7 @@
     function resetAddDatesToToday() {
       const todayIso = getTodayIso();
       newStartInput.value = todayIso;
-      newEndInput.value = todayIso;
+      newEndInput.min = todayIso; newEndInput.value = todayIso;
       syncAddFormDays();
     }
 
@@ -1458,7 +1535,7 @@
       newDaysDisplay.textContent = d === null ? '—' : `${d} ${d === 1 ? 'day' : 'days'}`;
     }
 
-    newStartInput.addEventListener('change', syncAddFormDays);
+    newStartInput.addEventListener('change', () => { if (newStartInput.value) { newEndInput.min = newStartInput.value; newEndInput.value = newStartInput.value; } syncAddFormDays(); });
     newEndInput.addEventListener('change', syncAddFormDays);
     resetAddDatesToToday();
 
