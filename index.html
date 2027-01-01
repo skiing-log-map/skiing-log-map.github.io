@@ -1442,7 +1442,21 @@
       sStart.value = todayIso;
       sEnd.min = todayIso; sEnd.value = todayIso;
       syncSessionDays();
-      sStart.addEventListener('change', () => { if (sStart.value) { sEnd.min = sStart.value; sEnd.value = sStart.value; } syncSessionDays(); });
+      sStart.addEventListener('change', () => {
+        if (sStart.value) {
+          sEnd.min = sStart.value;
+          sEnd.value = sStart.value;
+          syncSessionDays();
+          setTimeout(() => {
+            sEnd.focus();
+            if (typeof sEnd.showPicker === 'function') {
+              try { sEnd.showPicker(); } catch (e) {}
+            }
+          }, 30);
+          return;
+        }
+        syncSessionDays();
+      });
       sEnd.addEventListener('change', syncSessionDays);
 
       document.getElementById('addSessionForm').addEventListener('submit', (e) => {
@@ -1535,7 +1549,21 @@
       newDaysDisplay.textContent = d === null ? '—' : `${d} ${d === 1 ? 'day' : 'days'}`;
     }
 
-    newStartInput.addEventListener('change', () => { if (newStartInput.value) { newEndInput.min = newStartInput.value; newEndInput.value = newStartInput.value; } syncAddFormDays(); });
+    newStartInput.addEventListener('change', () => {
+      if (newStartInput.value) {
+        newEndInput.min = newStartInput.value;
+        newEndInput.value = newStartInput.value;
+        syncAddFormDays();
+        setTimeout(() => {
+          newEndInput.focus();
+          if (typeof newEndInput.showPicker === 'function') {
+            try { newEndInput.showPicker(); } catch (e) {}
+          }
+        }, 30);
+        return;
+      }
+      syncAddFormDays();
+    });
     newEndInput.addEventListener('change', syncAddFormDays);
     resetAddDatesToToday();
 
